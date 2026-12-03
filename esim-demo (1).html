@@ -1,0 +1,100 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>eSIM для поездок</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0f1624;--card:#1a2436;--text:#eef3fb;--mut:#8fa0bb;--acc:#2f8cff}
+:root.light{--bg:#eef2f8;--card:#fff;--text:#111a2b;--mut:#5d6b82;--acc:#1673e6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}h1{font-size:22px;margin:4px 0}.mut{color:var(--mut);font-size:13px}
+input,select,button{font:inherit;border:0;border-radius:12px;padding:11px 14px;background:var(--card);color:var(--text)}
+#q{width:100%;margin:12px 0 8px}.row{display:flex;gap:8px}.row select{flex:1;min-width:0}
+#letters{display:flex;gap:6px;overflow-x:auto;padding:10px 0}#letters button{padding:6px 12px}
+.card{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px;margin:8px 0;scroll-margin-top:8px;animation:in .25s}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.flag{font-size:30px}.info{flex:1;min-width:0}.price{font-weight:700;color:var(--acc);white-space:nowrap}
+.buy{background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--text);width:min(92vw,380px);padding:20px}
+dialog::backdrop{background:#000a}dialog button{width:100%;margin-top:8px;background:var(--bg)}dialog .buy{background:var(--acc)}
+</style></head><body><main>
+<h1>eSIM для поездок</h1><div class="mut" id="count"></div>
+<input id="q" type="search" placeholder="Поиск страны" aria-label="Поиск страны">
+<div class="row"><select id="cont" aria-label="Континент"><option value="">Все континенты</option></select>
+<select id="sort" aria-label="Сортировка"><option value="name">По названию</option><option value="up">Сначала дешевле</option><option value="down">Сначала дороже</option></select></div>
+<nav id="letters"></nav><div id="list"></div></main>
+<dialog id="dlg"><div id="body"></div></dialog>
+<script>
+// Страны и ПРИМЕРНЫЕ (демонстрационные) цены eSIM в USD.
+// Формат записи: КОД_СТРАНЫ:телефонный_код:цена
+// Чтобы изменить цену, поправьте число после второго двоеточия.
+const MANAGER_USERNAME = "zazhuwo"; // Telegram менеджера без @
+
+const PLAN = "1 ГБ на 7 дней";
+
+const RAW = {
+  "Европа": "AL:355:6 AD:376:9 AT:43:4.5 BY:375:7 BE:32:4.5 BA:387:7 BG:359:4.5 HR:385:4.5 CY:357:5 CZ:420:4.5 DK:45:4.5 EE:372:4.5 FI:358:4.5 FR:33:4.5 DE:49:4.5 GR:30:4.5 HU:36:4.5 IS:354:6 IE:353:4.5 IT:39:4.5 LV:371:4.5 LI:423:7 LT:370:4.5 LU:352:5 MT:356:5 MD:373:6 MC:377:9 ME:382:7 NL:31:4.5 MK:389:7 NO:47:5 PL:48:4.5 PT:351:4.5 RO:40:4.5 RU:7:6 SM:378:9 RS:381:6.5 SK:421:4.5 SI:386:4.5 ES:34:4.5 SE:46:4.5 CH:41:6 UA:380:5 GB:44:4.5 VA:39:9",
+  "Азия": "AF:93:14 AM:374:7 AZ:994:7.5 BH:973:9 BD:880:7 BT:975:15 BN:673:9 KH:855:6 CN:86:6 GE:995:6.5 IN:91:6 ID:62:5 IR:98:13 IQ:964:11 IL:972:5.5 JP:81:5 JO:962:10 KZ:7:6.5 KW:965:8.5 KG:996:8 LA:856:7.5 LB:961:11 MY:60:5 MV:960:12 MN:976:8 MM:95:11 NP:977:9 KP:850:20 OM:968:9 PK:92:7.5 PS:970:11 PH:63:6 QA:974:8 SA:966:7.5 SG:65:5 KR:82:5 LK:94:6.5 SY:963:15 TW:886:5.5 TJ:992:11 TH:66:4.5 TL:670:14 TR:90:5.5 TM:993:16 AE:971:7 UZ:998:7 VN:84:5 YE:967:15 HK:852:5 MO:853:6",
+  "Африка": "DZ:213:11 AO:244:13 BJ:229:12 BW:267:11 BF:226:12 BI:257:14 CV:238:12 CM:237:12 CF:236:15 TD:235:13 KM:269:15 CG:242:12 CD:243:13 CI:225:11 DJ:253:15 EG:20:8 GQ:240:15 ER:291:18 SZ:268:11 ET:251:13 GA:241:11 GM:220:12 GH:233:9 GN:224:13 GW:245:13 KE:254:8 LS:266:12 LR:231:12 LY:218:13 MG:261:11 MW:265:11 ML:223:13 MR:222:13 MU:230:9 MA:212:8 MZ:258:11 NA:264:11 NE:227:13 NG:234:9 RW:250:10 ST:239:15 SN:221:11 SC:248:11 SL:232:13 SO:252:15 ZA:27:7 SS:211:15 SD:249:13 TZ:255:9 TG:228:13 TN:216:8.5 UG:256:9 ZM:260:10 ZW:263:12",
+  "Северная Америка": "AG:1268:12 BS:1242:12 BB:1246:12 BZ:501:12 CA:1:6 CR:506:9 CU:53:18 DM:1767:12 DO:1809:9 SV:503:9 GD:1473:12 GT:502:9 HT:509:13 HN:504:9 JM:1876:11 MX:52:7 NI:505:9 PA:507:9 KN:1869:12 LC:1758:12 VC:1784:12 TT:1868:11 US:1:4.5 PR:1787:6",
+  "Южная Америка": "AR:54:8 BO:591:11 BR:55:7 CL:56:7 CO:57:7 EC:593:8 GY:592:12 PY:595:9 PE:51:8 SR:597:12 UY:598:8 VE:58:12",
+  "Океания": "AU:61:5 FJ:679:11 KI:686:19 MH:692:18 FM:691:18 NR:674:17 NZ:64:6 PW:680:17 PG:675:13 WS:685:13 SB:677:16 TO:676:13 TV:688:19 VU:678:13"
+};
+</script><script>
+const tg = window.Telegram?.WebApp;
+const inTg = Boolean(tg?.initData);
+tg?.ready(); tg?.expand();
+const theme = () => document.documentElement.classList.toggle("light",
+  inTg ? tg.colorScheme === "light" : matchMedia("(prefers-color-scheme: light)").matches);
+theme(); tg?.onEvent("themeChanged", theme);
+
+const $ = id => document.getElementById(id);
+const names = new Intl.DisplayNames(["ru"], { type: "region" });
+const flag = c => String.fromCodePoint(...[...c].map(x => 127397 + x.charCodeAt()));
+const all = Object.entries(RAW).flatMap(([cont, s]) => s.split(" ").map(r => {
+  const [code, dial, price] = r.split(":");
+  return { code, dial, price: Number(price), cont, name: names.of(code) };
+}));
+Object.keys(RAW).forEach(c => $("cont").add(new Option(c, c)));
+
+function render() {
+  const q = $("q").value.trim().toLowerCase(), c = $("cont").value, s = $("sort").value;
+  const items = all.filter(x => (!c || x.cont === c) && x.name.toLowerCase().includes(q))
+    .sort((a, b) => (s === "up" ? a.price - b.price : s === "down" ? b.price - a.price : 0) || a.name.localeCompare(b.name, "ru"));
+  $("count").textContent = `Доступно стран: ${items.length} из ${all.length}`;
+  $("list").innerHTML = items.map(x => `<div class="card" id="c-${x.code}"><span class="flag">${flag(x.code)}</span>
+    <div class="info"><b>${x.name}</b><div class="mut">+${x.dial} · ${PLAN}</div></div>
+    <span class="price">$${x.price.toFixed(2)}</span><button class="buy" data-code="${x.code}">КУПИТЬ</button></div>`).join("")
+    || '<p class="mut">Ничего не найдено</p>';
+  const letters = s === "name" ? [...new Set(items.map(x => x.name[0]))] : [];
+  $("letters").innerHTML = letters.map(l => `<button data-l="${l}">${l}</button>`).join("");
+  $("letters").onclick = e => {
+    const l = e.target.dataset.l;
+    if (l) $("c-" + items.find(x => x.name[0] === l).code).scrollIntoView({ behavior: "smooth" });
+  };
+}
+["q", "cont", "sort"].forEach(id => $(id).addEventListener("input", render));
+
+function show(html) {
+  $("body").innerHTML = html + '<button id="close">Закрыть</button>';
+  $("close").onclick = () => $("dlg").close();
+  if (!$("dlg").open) $("dlg").showModal();
+}
+$("list").onclick = e => {
+  const x = all.find(i => i.code === e.target.dataset.code);
+  if (!x) return;
+  show(`<h2>${flag(x.code)} ${x.name}</h2><p>${PLAN}<br><span class="price">$${x.price.toFixed(2)}</span></p>
+    <p class="mut">Демонстрация: цена примерная, оплата не взимается, eSIM не выдаётся.</p>
+    <button class="buy" id="ok">Подтвердить</button>`);
+  $("ok").onclick = () => {
+    show(`<h2>Демо-заказ оформлен</h2><p id="hi"></p><p class="mut">Деньги не списаны, данные заказа никуда не отправлены.</p>
+      <button class="buy" id="mgr">Связаться с менеджером</button>`);
+    const n = tg?.initDataUnsafe?.user?.first_name;
+    $("hi").textContent = (n ? n + ", вы" : "Вы") + ` выбрали: ${x.name}, ${PLAN}.`;
+    $("mgr").onclick = () => {
+      const url = "https://t.me/" + MANAGER_USERNAME;
+      inTg ? tg.openTelegramLink(url) : window.open(url, "_blank", "noopener");
+    };
+  };
+};
+render();
+</script></body></html>
